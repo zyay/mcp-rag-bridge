@@ -122,10 +122,13 @@ def generate(prompt: str) -> str:
 # ---------------------------------------------------------------------------
 
 @mcp.tool()
-def query_knowledge_base(question: str, k: int = 3, use_llm: bool = False) -> str:
+def query_knowledge_base(question: str, k: int = 3, use_llm: bool = False, filter_source: str = "") -> str:
     """Query the indexed knowledge base. Returns relevant passages with citations.
-    If use_llm=True, generates an answer grounded in the retrieved context."""
+    If use_llm=True, generates an answer grounded in the retrieved context.
+    Use filter_source to limit results to a specific document (e.g., 'report.pdf')."""
     hits = hybrid_search(question, k=k)
+    if filter_source:
+        hits = [(s, d, m) for s, d, m in hits if filter_source.lower() in m.get("source", "").lower()]
     if not hits:
         return "No documents in the knowledge base. Index documents first with add_document."
 
@@ -222,6 +225,35 @@ def delete_document(source_name: str) -> str:
         return f"No document found with source name: {source_name}"
     collection.delete(ids=ids_to_delete)
     return f"Deleted {source_name}: {len(ids_to_delete)} chunks removed."
+
+
+@mcp.tool()
+def update_document(path: str) -> str:
+    """Re-index a document (delete old version + add new). Use after editing a file.
+    The file is re-read, re-chunked, and re-embedded."""
+    p = Path(path)
+    if not p.exists():
+        return f"Error: file not found: {p}"
+    # Delete old version
+    source_name = p.name
+    count = collection.count()
+    if count > 0:
+        sample = collection.get(limit=min(count, 10000))
+        old_ids = [sid for sid, meta in zip(sample["ids"], sample["metadatas"]) if meta["source"] == source_name]
+        if old_ids:
+            collection.delete(ids=old_ids)
+    # Add new version
+    text = read_file(p)
+    chunks = chunk_text(text)
+    if not chunks:
+        return f"Error: no content extracted from {p.name}"
+    collection.upsert(
+        ids=[f"{p.name}-{i}" for i in range(len(chunks))],
+        documents=chunks,
+        metadatas=[{"source": p.name, "chunk": i, "path": str(p)} for i in range(len(chunks))],
+        embeddings=model.encode(chunks).tolist(),
+    )
+    return f"Updated {p.name}: {len(chunks)} chunks re-indexed."
 
 
 @mcp.tool()
