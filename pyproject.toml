@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "mcp-rag-bridge"
+version = "1.0.0"
+description = "MCP server that wraps a RAG knowledge base — query, add, delete documents via AI agents"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [{name = "Marko Gorny", email = "sockagorny@gmail.com"}]
+keywords = ["mcp", "rag", "chromadb", "ai-agent", "knowledge-base"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "mcp",
+    "chromadb",
+    "sentence-transformers",
+    "pypdf",
+    "requests",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
